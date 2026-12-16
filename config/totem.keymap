@@ -1,72 +1,250 @@
+// Miryoku (Colemak-DH) para o TOTEM — reprodução fiel do miryoku_zmk oficial
+// (manna-harbour), layout padrão (não-FLIP), mapeamento oficial "38/totem".
 //
-//                                                        ▀▀▀▀▀     ▀▀▀▀▀          ▀▀█▀▀
-//                                                        ▄▀▀▀▄  ▄  ▄▀▀▀▄  ▄  ▄▀▀▀▄  █  ▄▀▀▀▄
-//                                                        █   █  █  █   █  █  █   █  █  █   █
-//                                                         ▀▀▀   █   ▀▀▀   █   ▀▀▀   ▀   ▀▀▀
-//                                                               █      ▄▄▄█▄▄▄    █   █  
-//                                                               ▀      █  █  █     █▄█
-//                                                             ▀▀▀▀▀    █  █  █      ▀
-//                                                                      ▀  ▀  ▀
+// Diferenças em relação ao oficial (todas são opções do próprio Miryoku ou
+// adaptações ao hardware do TOTEM):
+//   - Clipboard no padrão Ctrl (opção MIRYOKU_CLIPBOARD_WIN).
+//   - Bootloader com toque duplo (opção MIRYOKU_KLUDGE_DOUBLETAPBOOT), para não
+//     entrar no modo de gravação sem querer.
+//   - Teclas de LED (RGB) e EP_TOG desativadas: o TOTEM não tem LEDs.
 //
-// ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+// Truques do Miryoku que vale lembrar:
+//   - Travar camada: dentro de uma camada, toque DUAS vezes na tecla da outra mão
+//     com o nome da camada (ex.: em Nav, toque duplo no "Nav" fica em Nav).
+//     As teclas Base/Extra/Tap (fileira de cima da outra mão) voltam/trocam a base.
+//   - Shift + BT 0–3 = seleciona E limpa o pareamento daquele perfil.
+//   - Shift + Caps Word = Caps Lock comum.
+//   - Shift + OUT_TOG = força saída USB.
+
+#define ZMK_POINTING_DEFAULT_MOVE_VAL 1250
+#define ZMK_POINTING_DEFAULT_SCRL_VAL 100
 
 #include <behaviors.dtsi>
 #include <dt-bindings/zmk/bt.h>
 #include <dt-bindings/zmk/keys.h>
+#include <dt-bindings/zmk/outputs.h>
+#include <dt-bindings/zmk/pointing.h>
+
+#define U_BASE   0
+#define U_EXTRA  1
+#define U_TAP    2
+#define U_BUTTON 3
+#define U_NAV    4
+#define U_MOUSE  5
+#define U_MEDIA  6
+#define U_NUM    7
+#define U_SYM    8
+#define U_FUN    9
+
+#define U_NP &none // tecla não existe
+#define U_NA &none // existe, mas fica livre de propósito (mão que segura a camada)
+#define U_NU &none // disponível, não usada
+
+#define U_TAPPING_TERM 200
+
+// Clipboard (MIRYOKU_CLIPBOARD_WIN)
+#define U_RDO &kp LC(Y)
+#define U_PST &kp LC(V)
+#define U_CPY &kp LC(C)
+#define U_CUT &kp LC(X)
+#define U_UND &kp LC(Z)
+
+#define U_BOOT &u_bootloader
+
+#define U_BTN1 &mkp MB1
+#define U_BTN2 &mkp MB2
+#define U_BTN3 &mkp MB3
+#define U_MS_D &mmv MOVE_DOWN
+#define U_MS_L &mmv MOVE_LEFT
+#define U_MS_R &mmv MOVE_RIGHT
+#define U_MS_U &mmv MOVE_UP
+#define U_WH_D &msc SCRL_DOWN
+#define U_WH_L &msc SCRL_LEFT
+#define U_WH_R &msc SCRL_RIGHT
+#define U_WH_U &msc SCRL_UP
+
+// Toque duplo: o 1º toque não faz nada, o 2º executa. Evita acidentes.
+#define DOUBLE_TAP_GUARD(NAME, BINDING) \
+    NAME: NAME { \
+        compatible = "zmk,behavior-tap-dance"; \
+        #binding-cells = <0>; \
+        tapping-term-ms = <U_TAPPING_TERM>; \
+        bindings = <&none>, <BINDING>; \
+    };
+
+// Com Shift segurado, a tecla faz outra coisa.
+#define SHIFT_FUNCTION(NAME, BINDING, SHIFT_BINDING) \
+    NAME: NAME { \
+        compatible = "zmk,behavior-mod-morph"; \
+        #binding-cells = <0>; \
+        bindings = <BINDING>, <SHIFT_BINDING>; \
+        mods = <(MOD_LSFT|MOD_RSFT)>; \
+    };
+
+#define BT_SEL_CLR_MACRO(NAME, N) \
+    NAME: NAME { \
+        compatible = "zmk,behavior-macro"; \
+        #binding-cells = <0>; \
+        wait-ms = <0>; \
+        bindings = <&bt BT_SEL N &bt BT_CLR>; \
+    };
 
 / {
+    macros {
+        BT_SEL_CLR_MACRO(u_macro_bt_sel_0, 0)
+        BT_SEL_CLR_MACRO(u_macro_bt_sel_1, 1)
+        BT_SEL_CLR_MACRO(u_macro_bt_sel_2, 2)
+        BT_SEL_CLR_MACRO(u_macro_bt_sel_3, 3)
+    };
+
+    behaviors {
+        // Home row mods / layer-tap, exatamente como no oficial.
+        u_mt: u_mt {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            tapping-term-ms = <U_TAPPING_TERM>;
+            flavor = "tap-preferred";
+            bindings = <&kp>, <&kp>;
+        };
+        u_lt: u_lt {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            tapping-term-ms = <U_TAPPING_TERM>;
+            flavor = "tap-preferred";
+            bindings = <&mo>, <&kp>;
+        };
+
+        DOUBLE_TAP_GUARD(u_to_U_BASE,   &to U_BASE)
+        DOUBLE_TAP_GUARD(u_to_U_EXTRA,  &to U_EXTRA)
+        DOUBLE_TAP_GUARD(u_to_U_TAP,    &to U_TAP)
+        DOUBLE_TAP_GUARD(u_to_U_NAV,    &to U_NAV)
+        DOUBLE_TAP_GUARD(u_to_U_MOUSE,  &to U_MOUSE)
+        DOUBLE_TAP_GUARD(u_to_U_MEDIA,  &to U_MEDIA)
+        DOUBLE_TAP_GUARD(u_to_U_NUM,    &to U_NUM)
+        DOUBLE_TAP_GUARD(u_to_U_SYM,    &to U_SYM)
+        DOUBLE_TAP_GUARD(u_to_U_FUN,    &to U_FUN)
+        DOUBLE_TAP_GUARD(u_bootloader,  &bootloader)
+
+        SHIFT_FUNCTION(u_bt_sel_0, &bt BT_SEL 0, &u_macro_bt_sel_0)
+        SHIFT_FUNCTION(u_bt_sel_1, &bt BT_SEL 1, &u_macro_bt_sel_1)
+        SHIFT_FUNCTION(u_bt_sel_2, &bt BT_SEL 2, &u_macro_bt_sel_2)
+        SHIFT_FUNCTION(u_bt_sel_3, &bt BT_SEL 3, &u_macro_bt_sel_3)
+        SHIFT_FUNCTION(u_out_tog, &out OUT_TOG, &out OUT_USB)
+        SHIFT_FUNCTION(u_caps_word, &caps_word, &kp CAPS)
+    };
+
     keymap {
         compatible = "zmk,keymap";
 
         base {
+            display-name = "Base";
             bindings = <
-           &kp Q  &kp W  &kp E     &kp R  &kp T    &kp Y      &kp U            &kp I          &kp O    &kp P
-           &kp A  &kp S  &kp D     &kp F  &kp G    &kp H      &kp J            &kp K          &kp L    &kp SEMI
-&kp LCTRL  &kp Z  &kp X  &kp C     &kp V  &kp B    &kp N      &kp M            &kp COMMA      &kp DOT  &kp FSLH  &kp APOS
-                         &kp LGUI  &mo 2  &mo 1    &kp SPACE  &kp RIGHT_SHIFT  &kp RIGHT_ALT
+                      &kp Q             &kp W         &kp F          &kp P          &kp B            &kp J         &kp L          &kp U          &kp Y           &kp SQT
+                      &u_mt LGUI A      &u_mt LALT R  &u_mt LCTRL S  &u_mt LSHFT T  &kp G            &kp M         &u_mt LSHFT N  &u_mt LCTRL E  &u_mt LALT I    &u_mt LGUI O
+            &kp Q     &u_lt U_BUTTON Z  &u_mt RALT X  &kp C          &kp D          &kp V            &kp K         &kp H          &kp COMMA      &u_mt RALT DOT  &u_lt U_BUTTON SLASH  &kp SQT
+                                                      &u_lt U_MEDIA ESC  &u_lt U_NAV SPACE  &u_lt U_MOUSE TAB  &u_lt U_SYM RET  &u_lt U_NUM BSPC  &u_lt U_FUN DEL
             >;
         };
 
-        nav_num {
+        extra {
+            display-name = "Extra";
             bindings = <
-                   &kp LA(BACKSPACE)   &kp BACKSPACE  &kp UP     &kp DELETE     &kp LA(DELETE)        &kp N5      &kp N6           &kp N7       &kp N8    &kp N9
-                   &kp LA(LEFT_ARROW)  &kp LEFT       &kp DOWN   &kp RIGHT      &kp LA(RIGHT)         &kp N0      &kp N1           &kp N2       &kp N3    &kp N4
-&kp LG(BACKSPACE)  &kp LG(UP_ARROW)    &kp LG(LEFT)   &kp ENTER  &kp LG(RIGHT)  &kp LG(DOWN_ARROW)    &kp PERIOD  &kp PLUS         &kp MINUS    &kp STAR  &kp FSLH  &kp CARET
-                                                      &trans     &trans         &trans                &kp EQUAL   &kp RIGHT_SHIFT  &kp PERCENT
+                      &kp Q             &kp W         &kp E          &kp R          &kp T            &kp Y         &kp U          &kp I          &kp O           &kp P
+                      &u_mt LGUI A      &u_mt LALT S  &u_mt LCTRL D  &u_mt LSHFT F  &kp G            &kp H         &u_mt LSHFT J  &u_mt LCTRL K  &u_mt LALT L    &u_mt LGUI SQT
+            &kp Q     &u_lt U_BUTTON Z  &u_mt RALT X  &kp C          &kp V          &kp B            &kp N         &kp M          &kp COMMA      &u_mt RALT DOT  &u_lt U_BUTTON SLASH  &kp P
+                                                      &u_lt U_MEDIA ESC  &u_lt U_NAV SPACE  &u_lt U_MOUSE TAB  &u_lt U_SYM RET  &u_lt U_NUM BSPC  &u_lt U_FUN DEL
             >;
         };
 
-        sym_func {
+        tap {
+            display-name = "Tap";
             bindings = <
-           &kp ESC        &kp LEFT_BRACE        &kp RIGHT_BRACE        &none             &none             &kp F1   &kp F2           &kp F3   &kp F4   &kp F5
-           &kp TAB        &kp LBKT              &kp RBKT               &kp ENTER         &kp BSLH          &kp F6   &kp F7           &kp F8   &kp F9   &kp F10
-&kp GRAVE  &kp LESS_THAN  &kp LEFT_PARENTHESIS  &kp RIGHT_PARENTHESIS  &kp GREATER_THAN  &kp UNDERSCORE    &kp F11  &kp F12          &kp F13  &kp F14  &kp F15  &kp F16
-                                                &trans                 &trans            &trans            &none    &kp RIGHT_SHIFT  &none
+                      &kp Q             &kp W         &kp F          &kp P          &kp B            &kp J         &kp L          &kp U          &kp Y           &kp SQT
+                      &kp A             &kp R         &kp S          &kp T          &kp G            &kp M         &kp N          &kp E          &kp I           &kp O
+            &kp Q     &kp Z             &kp X         &kp C          &kp D          &kp V            &kp K         &kp H          &kp COMMA      &kp DOT         &kp SLASH             &kp SQT
+                                                      &kp ESC        &kp SPACE      &kp TAB          &kp RET       &kp BSPC       &kp DEL
             >;
         };
 
-        device {
+        button {
+            display-name = "Button";
             bindings = <
-       &none       &kp C_BRIGHTNESS_DEC  &kp C_BRIGHTNESS_INC  &none             &none    &bt BT_SEL 0  &bt BT_SEL 1  &bt BT_SEL 2  &bt BT_SEL 3  &bt BT_SEL 4
-       &kp K_MUTE  &kp C_VOLUME_DOWN     &kp C_VOLUME_UP       &kp C_PLAY_PAUSE  &none    &none         &none         &none         &none         &none
-&none  &none       &none                 &none                 &none             &none    &none         &none         &none         &none         &none         &bt BT_CLR
-                                         &none                 &none             &none    &none         &none         &none
+                      U_UND             U_CUT         U_CPY          U_PST          U_RDO            U_RDO         U_PST          U_CPY          U_CUT           U_UND
+                      &kp LGUI          &kp LALT      &kp LCTRL      &kp LSHFT      U_NU             U_NU          &kp LSHFT      &kp LCTRL      &kp LALT        &kp LGUI
+            U_UND     U_UND             U_CUT         U_CPY          U_PST          U_RDO            U_RDO         U_PST          U_CPY          U_CUT           U_UND                 U_UND
+                                                      U_BTN3         U_BTN1         U_BTN2           U_BTN2        U_BTN1         U_BTN3
             >;
         };
 
+        nav {
+            display-name = "Nav";
+            bindings = <
+                      U_BOOT            &u_to_U_TAP   &u_to_U_EXTRA  &u_to_U_BASE   U_NA             U_RDO         U_PST          U_CPY          U_CUT           U_UND
+                      &kp LGUI          &kp LALT      &kp LCTRL      &kp LSHFT      U_NA             &u_caps_word  &kp LEFT       &kp DOWN       &kp UP          &kp RIGHT
+            U_BOOT    U_NA              &kp RALT      &u_to_U_NUM    &u_to_U_NAV    U_NA             &kp INS       &kp HOME       &kp PG_DN      &kp PG_UP       &kp END               U_UND
+                                                      U_NA           U_NA           U_NA             &kp RET       &kp BSPC       &kp DEL
+            >;
+        };
+
+        mouse {
+            display-name = "Mouse";
+            bindings = <
+                      U_BOOT            &u_to_U_TAP   &u_to_U_EXTRA  &u_to_U_BASE   U_NA             U_RDO         U_PST          U_CPY          U_CUT           U_UND
+                      &kp LGUI          &kp LALT      &kp LCTRL      &kp LSHFT      U_NA             U_NU          U_MS_L         U_MS_D         U_MS_U          U_MS_R
+            U_BOOT    U_NA              &kp RALT      &u_to_U_SYM    &u_to_U_MOUSE  U_NA             U_NU          U_WH_L         U_WH_D         U_WH_U          U_WH_R                U_UND
+                                                      U_NA           U_NA           U_NA             U_BTN2        U_BTN1         U_BTN3
+            >;
+        };
+
+        media {
+            display-name = "Media";
+            bindings = <
+                      U_BOOT            &u_to_U_TAP   &u_to_U_EXTRA  &u_to_U_BASE   U_NA             U_NU          U_NU           U_NU           U_NU            U_NU
+                      &kp LGUI          &kp LALT      &kp LCTRL      &kp LSHFT      U_NA             U_NU          &kp C_PREV     &kp C_VOL_DN   &kp C_VOL_UP    &kp C_NEXT
+            U_BOOT    U_NA              &kp RALT      &u_to_U_FUN    &u_to_U_MEDIA  U_NA             &u_out_tog    &u_bt_sel_0    &u_bt_sel_1    &u_bt_sel_2     &u_bt_sel_3           U_NU
+                                                      U_NA           U_NA           U_NA             &kp C_STOP    &kp C_PP       &kp C_MUTE
+            >;
+        };
+
+        num {
+            display-name = "Num";
+            bindings = <
+                      &kp LBKT          &kp N7        &kp N8         &kp N9         &kp RBKT         U_NA          &u_to_U_BASE   &u_to_U_EXTRA  &u_to_U_TAP     U_BOOT
+                      &kp SEMI          &kp N4        &kp N5         &kp N6         &kp EQUAL        U_NA          &kp LSHFT      &kp LCTRL      &kp LALT        &kp LGUI
+            &kp LBKT  &kp GRAVE         &kp N1        &kp N2         &kp N3         &kp BSLH         U_NA          &u_to_U_NUM    &u_to_U_NAV    &kp RALT        U_NA                  U_BOOT
+                                                      &kp DOT        &kp N0         &kp MINUS        U_NA          U_NA           U_NA
+            >;
+        };
+
+        sym {
+            display-name = "Sym";
+            bindings = <
+                      &kp LBRC          &kp AMPS      &kp ASTRK      &kp LPAR       &kp RBRC         U_NA          &u_to_U_BASE   &u_to_U_EXTRA  &u_to_U_TAP     U_BOOT
+                      &kp COLON         &kp DLLR      &kp PRCNT      &kp CARET      &kp PLUS         U_NA          &kp LSHFT      &kp LCTRL      &kp LALT        &kp LGUI
+            &kp LBRC  &kp TILDE         &kp EXCL      &kp AT         &kp HASH       &kp PIPE         U_NA          &u_to_U_SYM    &u_to_U_MOUSE  &kp RALT        U_NA                  U_BOOT
+                                                      &kp LPAR       &kp RPAR       &kp UNDER        U_NA          U_NA           U_NA
+            >;
+        };
+
+        fun {
+            display-name = "Fun";
+            bindings = <
+                      &kp F12           &kp F7        &kp F8         &kp F9         &kp PSCRN        U_NA          &u_to_U_BASE   &u_to_U_EXTRA  &u_to_U_TAP     U_BOOT
+                      &kp F11           &kp F4        &kp F5         &kp F6         &kp SLCK         U_NA          &kp LSHFT      &kp LCTRL      &kp LALT        &kp LGUI
+            &kp F12   &kp F10           &kp F1        &kp F2         &kp F3         &kp PAUSE_BREAK  U_NA          &u_to_U_FUN    &u_to_U_MEDIA  &kp RALT        U_NA                  U_BOOT
+                                                      &kp K_APP      &kp SPACE      &kp TAB          U_NA          U_NA           U_NA
+            >;
+        };
+
+        // Camadas vazias reservadas para criar camadas novas pelo ZMK Studio.
         extra1 { status = "reserved"; };
-
         extra2 { status = "reserved"; };
-
-        extra3 { status = "reserved"; };
     };
+};
 
-    conditional_layers {
-        compatible = "zmk,conditional-layers";
-
-        device {
-            if-layers = <1 2>;
-            then-layer = <3>;
-        };
-    };
+// Aceleração do mouse igual ao oficial.
+&mmv {
+    acceleration-exponent = <1>;
+    time-to-max-speed-ms = <1500>;
+    delay-ms = <0>;
 };

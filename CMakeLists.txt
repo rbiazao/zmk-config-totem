@@ -1,0 +1,5 @@
+if(CONFIG_ZMK_SLEEP AND CONFIG_ZMK_KSCAN_GPIO_MATRIX)
+  zephyr_library()
+  zephyr_library_include_directories(${CMAKE_SOURCE_DIR}/include)
+  zephyr_library_sources(src/acordar_com_tecla_presa.c)
+endif()
